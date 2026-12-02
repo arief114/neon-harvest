@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Harvest — an arcade game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #05030d; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Arial Black", "Segoe UI", system-ui, sans-serif;
+    color: #fff; display: flex; align-items: center; justify-content: center;
+  }
+  #stage { width: 1280px; height: 800px; position: relative; background: #0a0618;
+    box-shadow: 0 0 60px #1a0b3d; overflow: hidden; }
+  /* ---------- HUD ---------- */
+  #hud { height: 76px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px; background: linear-gradient(180deg, #160b33, #0d0722);
+    border-bottom: 2px solid #2a1a5e; }
+  .hud-side { width: 300px; }
+  #hud-lives { font-size: 30px; letter-spacing: 4px; color: #ff4d6d;
+    text-shadow: 0 0 12px rgba(255, 77, 109, .8); }
+  #hud-lives .lbl { display: block; font-size: 11px; letter-spacing: 4px; color: #9d8fd0; }
+  #hud-lives .dead { color: #3d335c; text-shadow: none; }
+  #hud-center { text-align: center; }
+  #hud-score-label { font-size: 12px; letter-spacing: 6px; color: #9d8fd0; }
+  #hud-score { font-size: 44px; line-height: 1; color: #ffd23f;
+    text-shadow: 0 0 16px rgba(255, 210, 63, .75); font-variant-numeric: tabular-nums; }
+  #hud-score.fever { color: #ff9d00; text-shadow: 0 0 22px rgba(255, 157, 0, .95); }
+  #hud-combo { font-size: 15px; letter-spacing: 2px; color: #22d3ee; min-height: 20px;
+    text-shadow: 0 0 10px rgba(34, 211, 238, .7); }
+  #hud-combo.fever { color: #ffb703; }
+  #hud-wave { text-align: right; }
+  #hud-wave .lbl { display: block; font-size: 11px; letter-spacing: 4px; color: #9d8fd0; }
+  #hud-wave-num { font-size: 30px; color: #22d3ee; text-shadow: 0 0 12px rgba(34, 211, 238, .8); }
+  #hud-wave-bar { height: 6px; margin-top: 6px; background: #241a4d; border-radius: 3px; overflow: hidden; }
+  #hud-wave-fill { height: 100%; width: 0%; background: #22d3ee; border-radius: 3px; }
+  /* ---------- FEVER pill ---------- */
+  #fever-pill { position: absolute; top: 88px; left: 50%; transform: translateX(-50%);
+    display: none; padding: 6px 22px; border-radius: 999px; background: #ff9d00; color: #1a0d00;
+    font-size: 20px; letter-spacing: 3px; box-shadow: 0 0 26px rgba(255, 157, 0, .9); z-index: 5; }
+  #fever-pill.on { display: block; animation: pulse .5s infinite alternate; }
+  @keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.07); } }
+  /* ---------- canvas / banner / overlay ---------- */
+  #game { display: block; width: 1280px; height: 700px; }
+  #banner { position: absolute; left: 0; right: 0; top: 330px; text-align: center;
+    font-size: 44px; letter-spacing: 6px; color: #ffd23f; pointer-events: none;
+    text-shadow: 0 0 24px rgba(255, 210, 63, .9), 0 2px 0 #7a4d00; opacity: 0; z-index: 4; }
+  #banner.show { opacity: 1; transition: opacity .15s; }
+  #overlay { position: absolute; inset: 76px 0 24px 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(5, 3, 13, .72); z-index: 6; }
+  #overlay.hidden { display: none; }
+  #overlay h1 { font-size: 84px; letter-spacing: 4px; color: #ffd23f;
+    text-shadow: 0 0 30px rgba(255, 210, 63, .8), 0 4px 0 #7a4d00; }
+  #overlay h1.red { color: #ff4d6d; text-shadow: 0 0 30px rgba(255, 77, 109, .8), 0 4px 0 #5c0a1e; }
+  #overlay .sub { font-size: 22px; color: #cfc6f2; margin-top: 10px; letter-spacing: 1px; }
+  #overlay .rules { font-size: 17px; color: #9d8fd0; margin-top: 22px; line-height: 1.9; }
+  #overlay .rules b { color: #ffd23f; } #overlay .rules i { color: #ff4d6d; font-style: normal; }
+  #overlay .go { font-size: 24px; color: #22d3ee; margin-top: 30px; letter-spacing: 2px;
+    animation: pulse 1s infinite alternate; }
+  #final-score { font-size: 64px; color: #ffd23f; text-shadow: 0 0 24px rgba(255, 210, 63, .9); margin-top: 6px; }
+  #final-stats { display: flex; gap: 44px; margin-top: 26px; }
+  #final-stats .stat b { display: block; font-size: 34px; color: #fff; }
+  #final-stats .stat span { font-size: 12px; letter-spacing: 3px; color: #9d8fd0; }
+  #footer { height: 24px; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; letter-spacing: 2px; color: #6f6398; background: #0d0722; }
+  #footer b { color: #9d8fd0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header id="hud">
+    <div id="hud-lives" class="hud-side"><span class="lbl">LIVES</span><span id="hearts">♥♥♥</span></div>
+    <div id="hud-center">
+      <div id="hud-score-label">SCORE</div>
+      <div id="hud-score">0</div>
+      <div id="hud-combo"></div>
+    </div>
+    <div id="hud-wave" class="hud-side"><span class="lbl">WAVE</span><span id="hud-wave-num">1</span>
+      <div id="hud-wave-bar"><div id="hud-wave-fill"></div></div>
+    </div>
+  </header>
+  <div id="fever-pill">FEVER ×2</div>
+  <canvas id="game" width="1280" height="700"></canvas>
+  <div id="banner"></div>
+  <div id="overlay"></div>
+  <div id="footer"><span><b>← →</b> or <b>A / D</b> move &nbsp;·&nbsp; mouse works too &nbsp;·&nbsp; <b>SPACE</b> start / restart &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> sound</span></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
